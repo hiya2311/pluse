@@ -51,6 +51,7 @@ The API writes one event per observed request. Rows older than `PULSE_RETENTION_
 
 - Request counts, throughput over the selected window, route/service labels, HTTP 5xx counts/rate, average and p50/p95 response time, and tenant IDs explicitly supplied by callers.
 - Route nodes and service shares are derived from actual persisted events. Empty windows say **waiting for traffic** and show zero/unavailable values rather than generated rows.
+- The ECG heartbeat is a scaled visualization of measured request throughput. Its peaks grow with observed p95 response time, and the panel marks slow responses and HTTP 5xx errors. With no events, the trace stays flat.
 - Slow-route and server-error observations use documented thresholds on actual response times/status codes. They are not ML anomaly scores.
 - The existing cache/dedup lab remains an isolated browser microbenchmark; it is not presented as a production database test.
 

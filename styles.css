@@ -49,3 +49,45 @@ body{background:radial-gradient(ellipse at 78% 5%,#18213c 0,transparent 31%),rad
 .live-connected .health-tag{color:#9bece0}.live-offline .live-ribbon{border-color:#6a4e31;background:linear-gradient(105deg,#281b12,#161522)}
 .asteroid-legend{color:#9fb2cf}
 @media(max-width:700px){.live-ribbon small{margin-left:17px;width:100%}.allocation-row{grid-template-columns:minmax(90px,1fr) 35px}}
+/* Live telemetry heartbeat: its rhythm and warning color are driven by measured API events. */
+.heartbeat-console{display:none;grid-template-columns:minmax(180px,.82fr) minmax(260px,2.4fr) minmax(150px,.72fr);align-items:center;gap:20px;margin:-10px 0 20px;padding:13px 18px 10px;border:1px solid #1d3b31;border-radius:7px;background:linear-gradient(100deg,#0b1713 0%,#0b1211 55%,#101710 100%);box-shadow:inset 0 1px #b2ffe208,0 12px 36px #0002;overflow:hidden;position:relative}
+body.live-connected .heartbeat-console{display:grid}
+.heartbeat-console:before{content:"";position:absolute;inset:0 auto 0 0;width:2px;background:linear-gradient(transparent,var(--green),transparent);box-shadow:0 0 14px #42e6a477}
+.heartbeat-copy,.heartbeat-readout{display:grid;gap:5px;min-width:0}
+.heartbeat-kicker,.heartbeat-readout>span:first-child,.heartbeat-scale{font:9px var(--mono);letter-spacing:.8px;color:#718c80}
+.heartbeat-kicker{display:flex;align-items:center;gap:8px;color:#8cebc5}
+.heartbeat-kicker i{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 9px var(--green);animation:heartbeat-live 1.4s ease-in-out infinite}
+.heartbeat-copy strong{font:500 15px var(--display);letter-spacing:-.25px;color:#ecfff5}
+.heartbeat-copy small{font:9px/1.5 var(--mono);color:#71867d}
+.heartbeat-scope{height:92px;min-width:0;position:relative;border-left:1px solid #183027;border-right:1px solid #183027;background:linear-gradient(180deg,#0d19151a,#0a110f7a)}
+.heartbeat-scope svg{display:block;width:100%;height:72px;overflow:visible}
+.heartbeat-gridline{fill:none;stroke:#45645442;stroke-width:1;stroke-dasharray:3 9}
+.heartbeat-trace-glow,.heartbeat-trace{fill:none;stroke:#53f0ac;stroke-width:2.15;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.heartbeat-trace-glow{stroke-width:8;opacity:.19;filter:blur(5px)}
+.heartbeat-beacon{fill:#d8fff0;stroke:#46e9a3;stroke-width:2;filter:drop-shadow(0 0 6px #6dffc4)}
+.heartbeat-scale{display:flex;justify-content:space-between;padding:1px 10px 0;font-size:8px;letter-spacing:.55px}
+.heartbeat-scale span:last-child{color:#506e5f}
+.heartbeat-readout{justify-items:end;border-left:1px solid #183027;padding-left:17px}
+.heartbeat-readout>span:first-child{font-size:8px}
+.heartbeat-readout>strong{font:500 17px var(--mono);color:#d8ffed;white-space:nowrap}
+.heartbeat-readout>strong small{font-size:9px;color:#81978c;font-weight:400}
+.heartbeat-readout>span:last-child{font:8px var(--mono);color:#71867d;letter-spacing:.5px;white-space:nowrap}
+.heartbeat-readout b{font-weight:400;color:#c5d8ce}
+.heartbeat-console.is-slow{border-color:#75453b;background:linear-gradient(100deg,#1b1110 0%,#13110f 58%,#1b1210 100%)}
+.heartbeat-console.is-elevated{border-color:#5c4b2d;background:linear-gradient(100deg,#18160f 0%,#11130f 58%,#19150e 100%)}
+.heartbeat-console.is-elevated:before{background:linear-gradient(transparent,#efbd67,transparent);box-shadow:0 0 14px #efbd6777}
+.heartbeat-console.is-elevated .heartbeat-kicker,.heartbeat-console.is-elevated .heartbeat-readout b{color:#efbd67}
+.heartbeat-console.is-elevated .heartbeat-trace,.heartbeat-console.is-elevated .heartbeat-trace-glow{stroke:#efbd67}
+.heartbeat-console.is-elevated .heartbeat-beacon{stroke:#efbd67;fill:#fff0c8}
+.heartbeat-console.is-elevated .heartbeat-kicker i{background:#efbd67;box-shadow:0 0 9px #efbd67}
+.heartbeat-console.is-slow:before{background:linear-gradient(transparent,#ff8e72,transparent);box-shadow:0 0 14px #ff8e7277}
+.heartbeat-console.is-slow .heartbeat-kicker,.heartbeat-console.is-slow .heartbeat-readout b{color:#ffae92}
+.heartbeat-console.is-slow .heartbeat-trace,.heartbeat-console.is-slow .heartbeat-trace-glow{stroke:#ff8e72}
+.heartbeat-console.is-slow .heartbeat-beacon{stroke:#ff8e72;fill:#ffe0d2}
+.heartbeat-console.is-slow .heartbeat-kicker i{background:#ff8e72;box-shadow:0 0 9px #ff8e72}
+.heartbeat-console.is-idle .heartbeat-trace,.heartbeat-console.is-idle .heartbeat-trace-glow{stroke:#58736a}
+.heartbeat-console.is-idle .heartbeat-beacon{fill:#8da89a;stroke:#58736a;filter:none}
+@keyframes heartbeat-live{50%{opacity:.48;transform:scale(.72)}}
+@media(max-width:1000px){.heartbeat-console{grid-template-columns:minmax(155px,.75fr) minmax(220px,2fr);gap:15px}.heartbeat-readout{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;border-left:0;border-top:1px solid #183027;padding:9px 0 0}.heartbeat-readout>span:first-child{margin-right:auto}.heartbeat-readout>strong{font-size:14px}}
+@media(max-width:620px){.heartbeat-console{grid-template-columns:1fr;gap:9px;margin:-3px 0 16px;padding:12px}.heartbeat-scope{height:76px}.heartbeat-scope svg{height:57px}.heartbeat-copy small{max-width:300px}.heartbeat-readout{grid-column:auto;gap:9px}.heartbeat-scale{font-size:7px}}
+@media(prefers-reduced-motion:reduce){.heartbeat-kicker i{animation:none}}

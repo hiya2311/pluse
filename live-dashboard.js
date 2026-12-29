@@ -5,6 +5,7 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const state = { minutes: 60, summary: null, services: [], tenants: [], events: [], timeseries: null, connected: false, busy: false, zoom: 1, panX: 0, panY: 0, activeService: 'all' };
+  let heartbeatFrame = 0, heartbeatPreviousCount = null, heartbeatPulseAt = 0;
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
   const n = value => Number.isFinite(Number(value)) ? Number(value) : 0;
   const fmt = (value, digits = 1) => value == null ? '—' : Number(value).toLocaleString(undefined, { maximumFractionDigits: digits });
@@ -114,6 +115,67 @@
     const labBase = $('.lab-intro strong');
     if (labBase) labBase.textContent = 'Browser experiment bench · isolated from live API data';
   }
+  function renderHeartbeat() {
+    const box = $('#heartbeat-console');
+    const line = $('#heartbeat-trace');
+    const glow = $('#heartbeat-trace-glow');
+    const beacon = $('#heartbeat-beacon');
+    if (!box || !line || !glow || !beacon || !state.summary) return;
+    const summary = state.summary;
+    const requests = n(summary.requests);
+    const rate = n(summary.requests_per_second);
+    const p95 = summary.p95_latency_ms == null ? null : n(summary.p95_latency_ms);
+    if (heartbeatPreviousCount == null || requests > heartbeatPreviousCount) heartbeatPulseAt = performance.now();
+    heartbeatPreviousCount = requests;
+    box.classList.toggle('is-idle', requests === 0);
+    box.classList.toggle('is-slow', (p95 != null && p95 >= 1000) || n(summary.errors_5xx) > 0);
+    box.classList.toggle('is-elevated', p95 != null && p95 >= 350 && p95 < 1000 && !n(summary.errors_5xx));
+    const stateLabel = n(summary.errors_5xx) ? 'ERROR SIGNAL DETECTED' : p95 >= 1000 ? 'SLOW RESPONSE' : p95 >= 350 ? 'LATENCY RISING' : requests ? 'LIVE RHYTHM' : 'WAITING FOR TRAFFIC';
+    $('#heartbeat-state').textContent = stateLabel;
+    $('#heartbeat-rps').innerHTML = `${fmt(rate, 3)} <small>req/s</small>`;
+    $('#heartbeat-p95').textContent = p95 == null ? '-- ms' : `${fmt(p95, 2)} ms`;
+    $('#heartbeat-caption').textContent = requests ? 'Pulse cadence follows observed throughput; taller peaks flag slower responses.' : 'No request events in this window. The trace stays quiet until traffic arrives.';
+    $('#heartbeat-last-event').textContent = summary.last_seen ? `LAST EVENT ${new Date(summary.last_seen).toLocaleTimeString()}` : 'NO REQUESTS YET';
+
+    if (!heartbeatFrame) {
+      const sample = (now) => {
+        const latest = state.summary;
+        if (!latest) { heartbeatFrame = 0; return; }
+        const total = n(latest.requests), currentRate = n(latest.requests_per_second);
+        const currentP95 = latest.p95_latency_ms == null ? 0 : n(latest.p95_latency_ms);
+        const interval = Math.max(370, Math.min(1800, 1500 / (1 + Math.log10(1 + currentRate * 60))));
+        const spacing = Math.max(82, Math.min(300, 300 / (1 + Math.log10(1 + currentRate * 60) * .62)));
+        const amplitude = total ? Math.min(44, 18 + Math.max(0, currentP95 - 120) / 45 + Math.min(5, n(latest.errors_5xx)) * 3) : 0;
+        const shift = ((now / interval) * spacing) % spacing;
+        const shape = [[-27,0],[-17,0],[-13,-4],[-9,5],[-5,0],[0,-amplitude],[4,23],[9,-7],[14,4],[20,0],[27,0]];
+        const valueAt = (distance) => {
+          if (!amplitude) return 0;
+          for (let i = 1; i < shape.length; i++) {
+            if (distance <= shape[i][0]) {
+              const [x0,y0] = shape[i-1], [x1,y1] = shape[i];
+              return y0 + (y1-y0) * ((distance-x0)/(x1-x0));
+            }
+          }
+          return 0;
+        };
+        let d = '';
+        for (let x = 0; x <= 1200; x += 5) {
+          const distance = ((x + shift + spacing / 2) % spacing) - spacing / 2;
+          const y = 62 + valueAt(distance);
+          d += `${x ? 'L' : 'M'}${x} ${y.toFixed(1)} `;
+        }
+        line.setAttribute('d', d);
+        glow.setAttribute('d', d);
+        const flash = heartbeatPulseAt && now - heartbeatPulseAt < 620;
+        beacon.setAttribute('cx', flash ? String(1152 + (now-heartbeatPulseAt)/620*38) : '1190');
+        beacon.setAttribute('cy', String(62 + valueAt(0)));
+        beacon.style.opacity = total ? '1' : '.5';
+        heartbeatFrame = window.requestAnimationFrame(sample);
+      };
+      heartbeatFrame = window.requestAnimationFrame(sample);
+    }
+  }
+
   function renderMetrics() {
     const m = state.summary;
     const values = [
@@ -302,7 +364,7 @@
     return `${fmt(state.summary.requests, 0)} real requests were observed across ${state.services.length} route labels in the last ${state.minutes} minutes. Mean response ${fmt(state.summary.avg_latency_ms, 2)} ms; p95 ${fmt(state.summary.p95_latency_ms, 2)} ms. Cost, energy and CPU are not inferred.`;
   }
   function renderAll() {
-    renderRibbon(); renderChrome(); renderMetrics(); renderSignals(); renderTenantsAndWorkload(); renderAnalytics(); renderReport();
+    renderRibbon(); renderChrome(); renderHeartbeat(); renderMetrics(); renderSignals(); renderTenantsAndWorkload(); renderAnalytics(); renderReport();
     $$('.suggestions button').forEach((button, index) => { button.textContent = ['Slowest route', '5xx errors'][index] || button.textContent; button.dataset.query = index ? 'Which routes have 5xx errors?' : 'What is the slowest route?'; });
     const answer = $('#command-answer');
     const submit = $('#command-submit');
