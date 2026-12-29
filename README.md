@@ -1,62 +1,66 @@
 # PULSE
 
-**Every system has a heartbeat.** PULSE makes resource use in a synthetic multi-tenant SaaS system visible, measurable, and actionable.
+**Every system has a heartbeat.** PULSE is a space-themed request observability dashboard backed by FastAPI and a persistent SQL database. Its normal view uses recorded HTTP request events; it no longer treats the seeded demo workload as production data.
 
-This delivery is a dependency-free browser MVP. It runs locally from `index.html` and needs no installation, server, API key, network service, or GPU. The brief requested React/FastAPI/SQLite; those tools were unavailable in this environment, so this build uses browser JavaScript, Canvas, and local in-memory state. It does not claim to be that backend stack.
+## Start locally
 
-## Run on Windows
+### Python
 
-1. Open `index.html` in Chrome, Edge, or another modern browser. Double-clicking the file in File Explorer works.
-2. Or from PowerShell in this folder, run `Start-Process .\index.html`.
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+$env:DATABASE_URL = "sqlite+aiosqlite:///./data/pulse.db"
+$env:PULSE_INGEST_TOKEN = "local-development-token"
+uvicorn backend.main:app --reload
+```
 
-The page loads `styles.css` and `app.js` beside the HTML. There are no external font or script requests. No server needs to be started.
+Open <http://127.0.0.1:8000>. Request events persist to `data/pulse.db`. The **Record a real API request** button calls `/api/demo/ping`; FastAPI middleware measures and stores that actual local HTTP request. Other requests to API routes are recorded automatically.
 
-## What works
+Opening `index.html` directly still shows the clearly labelled offline preview. Use the FastAPI URL to see live mode.
 
-- **Seeded ecosystem:** 100 tenants, 500 users, 5 services, 10 virtual instances, 3 database workloads, and 3,000 synthetic requests. Seed `48271` keeps generated values reproducible; the modeled hour uses a fixed time window.
-- **Orbital Canvas topology:** a layered star field, constellation links, central gravity well, and request asteroids frame service branches and tenant leaves. The map stays data-driven. Hover for metrics, click a tenant for its profile, filter by tenant, service, modeled database, or AI inference, drag to pan, scroll or use controls to zoom, switch cost/energy/latency/efficiency coloring, pause, and change particle speed.
-- **Waste intelligence:** duplicate-key reads, full-window low-use instances, low-efficiency tenants, and repeated requests. Findings show evidence, a proposed action, a confidence label, modeled impact, and a trade-off. Filters and inspect/simulate actions work.
-- **Deterministic local command:** recognizes questions about the top tenant, repeated database requests, idle/overprovisioned resources, and optimization order. It does not call an LLM.
-- **Optimization laboratory:** cache and request-dedup workloads execute repeatedly in the browser and record timing, cache hit/miss counts, or coalesced request counts. Right-sizing, idle-capacity, and scheduling are explicitly labeled simulation estimates. Each experiment can be applied to the displayed model or reverted. Multiple results remain in the session log.
-- **Analytics:** CPU seconds are aggregated from generated timestamps into 24 actual time bins per service. The request heatmap, database query frequencies, service utilization, cost, and energy views use the same data.
-- **Impact report:** updates from the current model and experiment log. `Generate report / PDF` opens the browser print dialog; choose **Save as PDF** there.
-- **Keyboard and accessibility:** numbered navigation shortcuts `1`–`5`, `Space` to pause/resume, `Escape` to close the tenant drawer, labelled controls, visible focus, semantic buttons, and a reduced-motion toggle.
+### Docker Compose
 
-## Model and units
+1. Copy `.env.example` to `.env`.
+2. Replace `POSTGRES_PASSWORD` and `PULSE_INGEST_TOKEN` with long random values.
+3. Run `docker compose up --build -d`.
+4. Open <http://localhost:8000>; check <http://localhost:8000/api/health>.
 
-Each synthetic request has a tenant, service, fixed-window timestamp, CPU milliseconds, memory MB, latency milliseconds, query key, database ID, response bytes, and a duplicate marker. Every fourth request repeats the preceding request's tenant, service, database, and query key within 100 ms. Tenant request selection is weighted so the seeded enterprise cohort can generate more load. These are model inputs, not production traces.
+Compose runs the FastAPI app and PostgreSQL with a persistent named database volume and health checks. The Docker image runs as a non-root user. For a public deployment, terminate TLS at your host/proxy, set the two secrets, protect dashboard access at the proxy, and back up PostgreSQL.
 
-- **CPU charge estimate:** `$0.000012 × CPU seconds`.
-- **Allocated infrastructure charge estimate:** `$0.00075 × allocated vCPU × modeled hour`.
-- **Energy estimate:** `0.0000181 kWh × CPU seconds` plus `0.065 kWh × allocated vCPU × modeled hour` (65 W per allocated vCPU for the modeled hour).
-- **Latency:** mean generated request duration, in milliseconds.
-- **Idle signal:** an instance whose generated CPU demand is below 24% of its allocation across the entire modeled hour. This intentionally small load against relatively large allocations surfaces consolidation opportunities.
-- **Efficiency index:** a bounded synthetic tenant score derived from its generated CPU per request and request volume. It is not an ML anomaly score.
+## How real telemetry enters
 
-Cost and energy numbers are illustrative model estimates. They are not meter readings, vendor pricing, or verified carbon savings. Carbon conversion is deliberately omitted. The applied-scenario metric delta is a separate, conservative model assumption; it is not inferred as infrastructure savings from browser microbenchmark timing.
+- **Automatic FastAPI observation:** middleware records requests handled by routes in this app. A service label comes from a registered FastAPI route template (`GET /api/demo/ping`, for example), or from an explicitly supplied `X-Pulse-Service` header. Unmatched routes get a clear `Unmatched <METHOD> route` label; they are never rendered as `undefined`.
+- **Tenant attribution:** pass a stable, non-sensitive `X-Tenant-ID` value. Without that header, PULSE reports no identified tenants; it does not guess identities from IP addresses.
+- **Other services:** send their *measured* request metadata to the authenticated `POST /api/telemetry/events` endpoint, or batch up to 500 records at `POST /api/telemetry/batch`. Configure `PULSE_INGEST_TOKEN` and send `Authorization: Bearer <token>`. Payload fields are `service`, route template, HTTP `method`, `status_code`, measured `duration_ms`, optional `tenant_id`, and optional UTC `occurred_at`. Feed values from your real instrumentation; the endpoint does not generate sample data.
+- Live API reads do not record themselves. Static UI files, `/`, health checks, docs, and telemetry ingestion endpoints are excluded from automatic capture to keep the event table about application traffic.
 
-## Benchmark methodology
+Useful read endpoints:
 
-- The **cache** trial runs 12 repetitions of 1,200 deterministic hash workloads. Baseline computes each lookup; the trial uses a timestamp-based TTL-bounded `Map` cache. The UI records mean elapsed browser milliseconds, cache hits, and misses.
-- The **deduplication** trial processes the timestamp-ordered 3,000-request stream. Baseline executes each deterministic hash workload; the trial skips identical tenant/query pairs that recur inside the configured millisecond window. It records elapsed milliseconds and skipped requests.
-- These are actual browser-side CPU/Map measurements, not SQLite/database benchmarks. Browser scheduling, CPU speed, and other device activity affect elapsed time. They do not prove end-to-end service latency or financial savings.
-- Latest observed run in the development browser: cache was 6.9% faster across the repeated workload; request deduplication was 83.3% slower on this small CPU task because Map bookkeeping exceeded the saved work. PULSE reports that regression and does not let it apply an assumed savings delta. Timings can differ by machine and run.
-- Right-sizing, idle-capacity, and scheduling controls are modeled scenarios, not real infrastructure changes.
+- `GET /api/live/overview?window_minutes=60`
+- `GET /api/live/services?window_minutes=60`
+- `GET /api/live/tenants?window_minutes=60`
+- `GET /api/live/requests?window_minutes=60&limit=500`
+- `GET /api/live/timeseries?window_minutes=60&buckets=24`
+- `GET /api/health`
+- Interactive API docs: `/docs`
 
-## Validation
+The API writes one event per observed request. Rows older than `PULSE_RETENTION_DAYS` are pruned at startup (30 days by default). The service stores route templates rather than raw URLs, and it does not store request bodies, query strings, client IPs, or full headers.
 
-PULSE runs 15 dependency-free model checks at startup and exposes the results through `window.PULSE.validation` / `window.PULSE.runChecks()`. The checks cover entity counts, unique request IDs, request foreign keys, positive resource values, tenant attribution conservation, intentional repeat-pair timing, insight evidence/trade-offs, positive model totals, and finite utilization. The footer reports the pass count.
+## What the dashboard measures
 
-## Known limits and next engineering steps
+- Request counts, throughput over the selected window, route/service labels, HTTP 5xx counts/rate, average and p50/p95 response time, and tenant IDs explicitly supplied by callers.
+- Route nodes and service shares are derived from actual persisted events. Empty windows say **waiting for traffic** and show zero/unavailable values rather than generated rows.
+- Slow-route and server-error observations use documented thresholds on actual response times/status codes. They are not ML anomaly scores.
+- The existing cache/dedup lab remains an isolated browser microbenchmark; it is not presented as a production database test.
 
-- No React/FastAPI/SQLAlchemy/SQLite service, REST API, WebSocket, persistence, Isolation Forest, server-side cache, or actual PDF-writing library is included. Browser print-to-PDF is the report export path.
-- Experiments, applied scenarios, and generated data are in memory and reset on reload. The report uses the current browser-local session only.
-- The generated dataset is a transparent demonstration, not a capacity plan. Replace model parameters with measured traces and a documented tariff before making infrastructure or sustainability decisions.
-- A production extension should extract the deterministic simulator and detectors into a tested Python package/API, persist runs to SQLite, move real SQL benchmarks to SQLite, and connect the client through typed REST/WebSocket contracts. Replace chart and detector estimates with validated telemetry before making operational claims.
+HTTP request middleware cannot measure per-route CPU, memory, instance headroom, database query count, cloud bill, electricity use, or carbon emissions. Those are shown as unavailable. Add OpenTelemetry/host metrics, database instrumentation, cloud billing exports, and energy-source integrations before using those views operationally. Response time is server-observed middleware duration, not a client-side browser measurement.
 
-## File map
+## Implementation
 
-- `index.html` — all screens and semantic controls
-- `styles.css` — responsive dark bioluminescent theme and print styling
-- `app.js` — deterministic simulator, rendering, detection, local queries, experiments, reports, and startup checks
-- `PLAN.md` — scope and milestone record
+- `backend/main.py` — FastAPI app, async SQLAlchemy database, request middleware, telemetry ingestion, aggregation endpoints, retention, health, and UI serving.
+- `live-dashboard.js` — polls the live API and renders persisted real data into the existing PULSE screens. It leaves the old seeded UI as an explicit offline preview if the API is unreachable.
+- `index.html`, `styles.css`, `app.js` — existing PULSE interface, space styling, and offline preview.
+- `requirements.txt`, `Dockerfile`, `docker-compose.yml`, `.env.example` — Python dependencies and local/deployment container setup.
+
+SQLite is the local default; PostgreSQL is the Docker Compose default. `DATABASE_URL` selects the SQLAlchemy backend. The first run creates the table and indexes. Before scaling a production deployment or changing the schema, add Alembic migrations, ingestion rate limits, API authentication/authorization, and managed database backups.
